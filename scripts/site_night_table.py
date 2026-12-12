@@ -332,7 +332,7 @@ def render(args):
 NEOCP_FIELDS = ["stn", "night", "dark_start", "dark_end", "on_neocp",
                 "observed", "posted_during_obs", "first_fu", "med_delay_h",
                 "to_neo", "to_not_neo", "to_no_orbit", "to_lost", "to_bogus",
-                "to_open", "neo_frac", "med_v", "mean_digest2"]
+                "to_open", "neo_frac", "med_v", "max_v", "mean_digest2"]
 
 # Candidate posting/removal intervals; the events log starts 2026-10-13.
 EVENTS_SQL = """
@@ -512,6 +512,7 @@ def compute_neocp(args):
                 to_open=int(out.get("open", 0)),
                 neo_frac=(n_neo / (n_neo + n_not)) if n_neo + n_not else None,
                 med_v=float(per_v.median()) if len(per_v) else None,
+                max_v=float(per_v.max()) if len(per_v) else None,
                 mean_digest2=(float(oc.digest2.mean())
                               if oc.digest2.notna().any() else None))
             rows.append(row)
@@ -524,6 +525,9 @@ def compute_neocp(args):
         w.writerows(rows)
 
 
+CSS_SITES = {"703", "G96", "E12", "I52", "V06", "G84", "290", "693"}
+
+
 def render_neocp(args, rows):
     import matplotlib
     matplotlib.use("Agg")
@@ -533,46 +537,62 @@ def render_neocp(args, rows):
     def num(x, fmt=".0f"):
         return "—" if x in ("", None) else format(float(x), fmt)
 
-    cells = []
+    def i(x):
+        return int(x or 0)
+
+    cells, gray = [], []
     for r in rows:
         dark = (f"{r['dark_start'][11:16]}–{r['dark_end'][11:16]}"
                 if r["dark_start"] else "—")
-        obs = (f"{r['observed']} ({100 * int(r['observed']) / int(r['on_neocp']):.0f}%)"
-               if r.get("on_neocp") and int(r["on_neocp"]) else "—")
+        on = i(r.get("on_neocp"))
+        obs = f"{r['observed']} ({100 * i(r['observed']) / on:.0f}%)" if on else "—"
         frac = num(r["neo_frac"], ".0%") if r["neo_frac"] else "—"
         cells.append([r["stn"], r["night"], dark, r.get("on_neocp") or "—",
-                      obs, r.get("first_fu") or "0",
-                      num(r["med_delay_h"], ".1f"), r.get("to_neo") or "0",
-                      r.get("to_not_neo") or "0",
-                      str(int(r.get("to_lost") or 0) + int(r.get("to_bogus") or 0)),
-                      str(int(r.get("to_open") or 0) + int(r.get("to_no_orbit") or 0)),
-                      frac, num(r["med_v"], ".2f"), num(r["mean_digest2"]),
-                      r.get("posted_during_obs") or "0"])
+                      obs, str(i(r.get("first_fu"))),
+                      num(r["med_delay_h"], ".1f"), str(i(r.get("to_neo"))),
+                      str(i(r.get("to_not_neo"))), frac,
+                      num(r["med_v"], ".2f"), num(r.get("max_v"), ".2f"),
+                      str(i(r.get("posted_during_obs")))])
+        # CSS rows with no NEOCP work at all are grayed out.
+        gray.append(r["stn"] in CSS_SITES and i(r.get("observed")) == 0
+                    and i(r.get("posted_during_obs")) == 0)
     hdr = ["Site", "Night\n(UT date)", "Dark\n(UTC)", "On NEOCP\nat start",
            "Observed\n(%)", "First\nfollow-up", "Median\ndelay (h)",
-           "→ NEO", "→ not\nNEO", "→ lost /\nbogus", "→ still\nopen",
-           "NEO\nfraction", "Median\nV", "Mean\ndigest2",
+           "→ NEO", "→ not\nNEO", "NEO\nfraction", "Median\nV", "Max V\n(faintest)",
            "+ posted\nin night"]
     fig, ax = plt.subplots(figsize=(13.5, 1.3 + 0.4 * len(rows)), dpi=200)
     ax.axis("off")
     tb = ax.table(cellText=cells, colLabels=hdr, loc="center",
                   cellLoc="center",
-                  colWidths=[.05, .085, .085, .07, .075, .065, .065, .05,
-                             .05, .06, .055, .065, .06, .06, .065])
+                  colWidths=[.05, .1, .11, .075, .08, .075, .075, .055,
+                             .055, .065, .06, .075, .07])
     tb.auto_set_font_size(False)
     tb.set_fontsize(10)
     tb.scale(1, 1.8)
     for (r, c), cell in tb.get_celld().items():
         cell.set_edgecolor("#c8c8c8")
         if r == 0:
-            cell.set_facecolor("#2f3e4e" if c < 7 or c > 11 else "#5a3d4e")
+            cell.set_facecolor("#5a3d4e" if 7 <= c <= 9 else "#2f3e4e")
             cell.get_text().set_fontsize(9)
             cell.get_text().set_color("white")
             cell.get_text().set_fontweight("bold")
             cell.set_height(cell.get_height() * 1.6)
-        elif args.shade_from and r >= args.shade_from:
-            cell.set_facecolor("#f1f3f5")
+        elif gray[r - 1]:
+            cell.set_facecolor("#ececec")
+            cell.get_text().set_color("#a0a0a0")
     ax.set_title(args.title, fontsize=13, fontweight="bold", pad=4)
+
+    # Horizontal rule between nights.
+    fig.canvas.draw()
+    ncol = len(hdr)
+    for k in range(1, len(rows)):
+        if rows[k]["night"] != rows[k - 1]["night"]:
+            c0, c1 = tb[(k + 1, 0)], tb[(k + 1, ncol - 1)]
+            y = c0.get_y() + c0.get_height()
+            ax.plot([c0.get_x(), c1.get_x() + c1.get_width()], [y, y],
+                    color="#2f3e4e", lw=2.2, transform=ax.transAxes,
+                    clip_on=False, zorder=5)
+
     notes = [
         "Night = the site's dark time (Sun below −12°) around the local "
         "solar midnight that falls on the UT date. On NEOCP at start = "
@@ -583,24 +603,22 @@ def render_neocp(args, rows):
         "observation.",
         "Outcomes (purple) are for the observed candidates, from "
         "neocp_prev_des; a candidate merged into another takes that one's "
-        "outcome. NEO = designated with an mpc_orbits q ≤ 1.30 AU. "
-        "Bogus = 'does not exist' / not seen / n.a. Still open includes "
-        "designated objects with no orbit yet. NEO fraction = NEO / (NEO + "
-        "not NEO). V = the site's own NEOCP mags + MPC band correction. "
-        "+ posted in night = candidates posted during the night that the "
-        "site also observed (not in the other columns).",
+        "outcome. NEO = designated with an mpc_orbits q ≤ 1.30 AU. NEO "
+        "fraction = NEO / (NEO + not NEO); the rest are lost, bogus or still "
+        "open. V = the site's own NEOCP mags + MPC band correction, averaged "
+        "per candidate. + posted in night = candidates posted during the "
+        "night that the site also observed (not in the other columns). "
+        "Gray rows: CSS telescopes with no NEOCP observations that night.",
     ]
     if args.note:
         notes.append(args.note)
-    fig.canvas.draw()
     bb = tb.get_window_extent(fig.canvas.get_renderer()).transformed(
         fig.transFigure.inverted())
-    lines = [ln for n in notes for ln in textwrap.wrap(n, 210)]
+    lines = [ln for n in notes for ln in textwrap.wrap(n, 200)]
     fig.text(0.5, bb.y0 - 0.03, "\n".join(lines), ha="center", va="top",
              fontsize=7.2, color="#555")
     fig.savefig(args.png, bbox_inches="tight", facecolor="white")
     print(args.png)
-
 
 
 def main():
