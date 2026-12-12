@@ -4,6 +4,7 @@
 
 Snapshot of the team write-up as of 22:45 MST on 2026-12-10. The artifact
 is the editable shared copy; this file is the record of what it said then.
+The NEO-yield comparison with V06 and I52 was added here on 2026-12-12.
 
 ## Summary
 
@@ -101,6 +102,69 @@ Positions were present on every frame. Two field problems remain.
 The note code `m` is sent on every frame. Confirm it means what is
 intended: in the MPC note table it is believed to mean the image was
 tracked on the object's motion.
+
+## NEO yield compared with V06 and I52 (added 2026-12-12)
+
+![NEOs observed per UT night: 290 vs. V06 and I52](2026-12-12_code290_neo_nights.png)
+
+Computed at 17:50 UTC on 2026-12-12 from Sibyl, which was current to within
+30 minutes. The Nov 27 rows are V06 and I52's best recent nights.
+
+| Site | UT date | NEOs | NEO obs | Median V | 90th pct V | Max V | Median benefit | Max benefit (object) | Sum benefit excl. max | Σ importance × benefit | Still on NEOCP |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 290 | 2026-12-12 | 10 | 33 | 23.22 | 23.89 | 23.92 | 95.3 | 11,241 (2004 BJ11) | 1,350 | 410,719 | 2 cand. (7 obs) |
+| V06 | 2026-12-12 | 0 | 0 | — | — | — | — | — | — | — | 0 |
+| I52 | 2026-12-12 | 3 | 10 | 21.22 | 21.24 | 21.25 | 7.4 | 29 (2026 XW4) | 10 | 540 | 24 cand. (107 obs) |
+| 290 | 2026-12-11 | 33 | 137 | 22.34 | 22.81 | 23.32 | 55.0 | 31,579 (2019 FE) | 26,787 | 3,639,314 | 4 cand. (14 obs) |
+| V06 | 2026-12-11 | 7 | 25 | 21.89 | 22.04 | 22.07 | 122.9 | 14,374 (2019 WR6) | 10,790 | 634,479 | 3 cand. (11 obs) |
+| I52 | 2026-12-11 | 22 | 89 | 20.53 | 21.24 | 22.62 | 11.3 | 300 (2026 XU4) | 656 | 14,982 | 15 cand. (54 obs) |
+| V06 | 2026-11-27 | 18 | 59 | 22.09 | 22.61 | 23.12 | 6.2 | 285 (2026 UF1) | 464 | 15,028 | n/a |
+| I52 | 2026-11-27 | 41 | 145 | 20.77 | 21.44 | 21.70 | 3.1 | 908 (2026 WP3) | 376 | 22,850 | n/a |
+
+- **Definitions.** A NEO is a published `obs_sbn` observation whose object,
+  resolved through `numbered_identifications` and `current_identifications`,
+  has an `mpc_orbits` orbit with q ≤ 1.30 AU. V = reported G + 0.28. Each
+  NEO's observations are averaged first; median, 90th percentile and max are
+  taken across NEOs. "Still on NEOCP" counts open candidates for that site
+  and UT date. `neocp_obs` only holds the current NEOCP, so it is n/a for
+  Nov 27.
+- **Benefit** is NEOfixer's per-tracklet ratio of sky-plane uncertainty
+  before and after the tracklet. It is not in the documented NEOfixer API;
+  it comes from the public JSON behind each object page's Benefit Plot.
+  Every tracklet in the table matched exactly one NEOfixer point. NEOfixer
+  rewrites these files as data arrive, so the values are a snapshot.
+  Importance is NEOfixer's planetary-defense weight.
+- **One tracklet can dominate a night**, hence the "excl. max" column. The
+  importance-weighted sum keeps the top tracklet on purpose.
+- **Recoveries.** MPC linked three Dec 11 tracklets to known objects only on
+  the morning of Dec 12, which is why the Dec 11 rows grew after the first
+  version of this table (290 went from 30 to 33 NEOs). 290 made the first
+  reported recovery of **2019 FE**, the Sentry-listed Apollo last seen on a
+  54-day arc in 2019: observed 04:25 UTC Dec 11, received by MPC 04:32 UTC
+  (benefit 31,579; importance 105). Pan-STARRS's own observations from
+  Nov 16, Nov 19 and Dec 9 reached MPC about 12 hours later. V06 (10:56 UTC)
+  and then 290 (11:57 UTC) observed **2019 WR6**, with Pan-STARRS Dec 9
+  observations submitted afterward; V06's tracklet earned a benefit of
+  14,374 and 290's 18.5, because V06 got there first.
+- **Dec 12 is incomplete.** 290's published NEO observations stop at 06:44
+  UTC, I52 has only 10 published NEO observations against 107 still on the
+  NEOCP, and V06 has no observations at all for that UT date.
+- **Caveat.** 290's post-tracklet uncertainties are about 3× smaller than
+  I52's. Part of that is real, since 290 observes fainter, worse-known
+  objects, but it depends on the astrometric accuracy NEOfixer assumes for
+  290. Confirm that setting with the NEOfixer team before quoting 290's
+  benefit outside CSS.
+- **Reproduce:** `scripts/site_night_table.py`. `compute` queries `mpc_sbn`
+  and NEOfixer and writes a CSV (project venv); `render` draws the PNG and
+  needs only matplotlib:
+
+  ```
+  ./venv/bin/python scripts/site_night_table.py compute \
+      --night 290:2026-12-12 --night V06:2026-12-12 --night I52:2026-12-12 \
+      --night 290:2026-12-11 --night V06:2026-12-11 --night I52:2026-12-11 \
+      --night V06:2026-11-27 --night I52:2026-11-27 --out nights.csv
+  python3 scripts/site_night_table.py render nights.csv table.png --shade-from 4
+  ```
 
 ## Method
 
