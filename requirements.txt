@@ -37,10 +37,19 @@ jupyterlab>=4.0
 # future code path that might parse untrusted XML.
 lxml>=6.1.0
 
-# Security floors for transitive dependencies flagged by pip-audit on
-# 2026-09-09 (tornado via jupyterlab; urllib3 via requests; soupsieve
-# via beautifulsoup4). None are on the dashboard's request path, but
-# they are in the venv. Re-run `pip-audit` quarterly.
-tornado>=6.5.8
-urllib3>=2.7.0
-soupsieve>=2.8.4
+# Security floors for dependencies flagged by pip-audit (first set
+# 2026-09-09, raised 2026-12-25). werkzeug (Flask/Dash) and urllib3 +
+# certifi (requests, outbound API calls) are on the dashboard's request
+# path; the rest are Jupyter / tooling stack in the same venv.
+# orjson (via kaleido) had an advisory with no fixed release on
+# 2026-12-25. Re-run `pip-audit` quarterly.
+werkzeug>=3.1.9
+urllib3>=2.8.0
+certifi>=2026.10.18
+tornado>=6.6.1
+jupyterlab>=4.6.4
+anyio>=4.14.2
+soupsieve>=4.0.0
+filelock>=4.3.0
+setuptools>=84.1.0
+msgpack>=1.2.3

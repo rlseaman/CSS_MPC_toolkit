@@ -268,7 +268,7 @@ PROJECT_COLORS = {
     "Pan-STARRS": "#f032e6",
     "NEOWISE": "#469990",
     "ATLAS": "#42d4f4",
-    "Bok NEO Survey": "#dcbeff",
+    "Bok NEO Survey": "#80ce8a",   # lighter Catalina Survey green
     "Rubin/LSST": "#800000",
     "Other-US": "#9A6324",
     "Palomar Mountain": "#e6beff",
@@ -277,6 +277,14 @@ PROJECT_COLORS = {
     "Other Surveys": "#d4bc9a",
     "Other Follow-up": "#b0b0b0",
 }
+
+# Discoveries by Year tab only: the Bok NEO Survey (a CSS-operated
+# survey, drawn everywhere in a lighter shade of the Catalina Survey
+# green) is stacked directly above the Catalina Survey bin.  Other tabs
+# still use PROJECT_ORDER.
+DISCOVERY_PROJECT_ORDER = [p for p in PROJECT_ORDER if p != "Bok NEO Survey"]
+DISCOVERY_PROJECT_ORDER.insert(
+    DISCOVERY_PROJECT_ORDER.index("Catalina Survey") + 1, "Bok NEO Survey")
 
 # Fill station-level colors from their parent project
 for _stn, _proj in STATION_TO_PROJECT.items():
@@ -9362,7 +9370,7 @@ def update_charts(year_range, group_by, size_filter, view_mode, theme_name,
             counts["count"] = counts.groupby(color_col)["count"].cumsum()
 
         if group_by == "project":
-            color_order = [p for p in PROJECT_ORDER
+            color_order = [p for p in DISCOVERY_PROJECT_ORDER
                            if p in counts[color_col].unique()]
             color_map = PROJECT_COLORS
         else:
